@@ -1,0 +1,285 @@
+<div align="center">
+
+<img src="assets/icons/scalable/apps/io.github.nebugodanesser.OneTimePasswords.svg" width="112" alt="OneTimePasswords icon">
+
+# OneTimePasswords
+
+**A minimal two-factor authenticator for GNOME.**
+
+Add an account name and a Base32 secret, and get a fresh six-digit code every 30 seconds. Built with Rust, GTK 4, and libadwaita.
+
+[![Rust](https://img.shields.io/badge/Rust-1.85%2B-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![GTK](https://img.shields.io/badge/GTK-4.6%2B-4a86cf?logo=gtk&logoColor=white)](https://gtk.org)
+[![libadwaita](https://img.shields.io/badge/libadwaita-1.1%2B-9141ac)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+</div>
+
+<p align="center">
+  <img src="screenshots/main-light.png" width="49%" alt="OneTimePasswords in the light theme">
+  <img src="screenshots/main-dark.png" width="49%" alt="OneTimePasswords in the dark theme">
+</p>
+
+## Features
+
+- **TOTP codes** — time-based one-time passwords with SHA-1, six digits, and a 30-second period.
+- **Automatic refresh** — codes update on their own; the ring shows how long the current code is still valid.
+- **One-click copy** — copy the current code to the clipboard from any account card.
+- **Simple account management** — add an account with a name and a Base32 secret, and delete it when it is no longer needed.
+- **Light and dark themes** — follow the system or force either theme.
+- **Six languages** — English, Russian, Simplified Chinese, Spanish, French, and German. The app follows the system language and falls back to English.
+- **Private by default** — accounts stay on your computer in a hidden folder with restrictive permissions.
+- **Portable data** — export all accounts to a JSON file and import them on another machine or in another copy of the app.
+- **Small and focused** — no cloud account, no background service, no network access.
+
+## Requirements
+
+OneTimePasswords is supported on Debian 12, Debian 13, Ubuntu 22.04, Ubuntu 24.04, and
+Ubuntu 26.04.
+
+### Runtime
+
+| Dependency | Why it is needed |
+| --- | --- |
+| **GTK 4.6+** | The user interface. |
+| **libadwaita 1.1+** | GNOME widgets, header bars, preferences, and color schemes. |
+
+### Build
+
+- Rust **1.85** or newer (the project uses the 2024 edition)
+- Cargo
+- `pkg-config` and a C compiler
+- GTK 4 development headers
+- libadwaita development headers
+
+### Debian / Ubuntu
+
+```bash
+sudo apt update
+sudo apt install -y \
+  build-essential pkg-config \
+  libgtk-4-dev libadwaita-1-dev
+```
+
+> Ubuntu 22.04 ships GTK 4.6 and libadwaita 1.1, which is the minimum supported
+> by this project. The same instructions apply to Debian 12/13 and Ubuntu
+> 22.04/24.04/26.04.
+
+### Fedora
+
+```bash
+sudo dnf install gcc pkg-config gtk4-devel libadwaita-devel
+```
+
+### Arch Linux
+
+```bash
+sudo pacman -S base-devel pkgconf gtk4 libadwaita
+```
+
+## Build and run
+
+```bash
+git clone https://github.com/Nebugodanesser/OneTimePasswords.git
+cd OneTimePasswords
+cargo build --release
+./target/release/one-time-passwords
+```
+
+Or use the Makefile:
+
+```bash
+make          # release build
+make run      # build and launch
+make test     # run unit tests
+```
+
+## Install
+
+```bash
+make
+sudo make install
+```
+
+This installs:
+
+- `one-time-passwords` into `/usr/local/bin`
+- the desktop entry into `/usr/local/share/applications`
+- AppStream metadata into `/usr/local/share/metainfo`
+- the scalable icon into `/usr/local/share/icons/hicolor/scalable/apps`
+- the bundled translations into `/usr/local/share/one-time-passwords/locales`
+
+Use `PREFIX=/usr` to install into `/usr`, or `DESTDIR=...` for staging:
+
+```bash
+sudo make install PREFIX=/usr
+make install DESTDIR="$PWD/pkgroot" PREFIX=/usr
+```
+
+Uninstall with:
+
+```bash
+sudo make uninstall
+```
+
+## Usage
+
+1. Press **+** in the header bar, or choose **Add account** from the main menu.
+2. Enter a name, such as `GitHub`, and the Base32 secret from the service where you enabled two-factor authentication, such as `L6M2Q6LTRO5YVJIR`. Spaces, hyphens, and padding in the secret are ignored.
+3. Press **Add**. A card appears with the current code, a countdown ring, and a copy button.
+4. Click the copy button to put the current code on the clipboard. The code refreshes automatically when the period ends.
+5. Open the card menu to delete an account. You will be asked to confirm.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>N</kbd> | Add an account |
+| <kbd>Ctrl</kbd>+<kbd>I</kbd> | Import accounts |
+| <kbd>Ctrl</kbd>+<kbd>E</kbd> | Export accounts |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open settings |
+| <kbd>Ctrl</kbd>+<kbd>Q</kbd> | Quit |
+
+## Storage
+
+Accounts and settings are stored in a hidden folder in your home directory:
+
+```
+~/.one-time-passwords/
+├── accounts.toml
+├── settings.toml
+└── locales/            # optional translation overrides
+```
+
+The folder is created with `0700` permissions and files are written with `0600`
+permissions, so only your user can read them. Use **Main menu → Open data folder**
+to open the folder in your file manager.
+
+Example `accounts.toml`:
+
+```toml
+[[accounts]]
+name = "GitHub"
+secret = "L6M2Q6LTRO5YVJIR"
+```
+
+Example `settings.toml`:
+
+```toml
+appearance = "system"   # system | light | dark
+language = "system"     # system | en | ru | zh_CN | es | fr | de
+```
+
+### Export and import
+
+Use **Main menu → Export accounts…** to save all accounts to a JSON file, and
+**Main menu → Import accounts…** to add accounts from a file. Import merges
+accounts and skips duplicates; it accepts JSON exported by OneTimePasswords as
+well as an `accounts.toml` file or a plain JSON array of accounts.
+
+An exported file looks like this:
+
+```json
+{
+  "app": "OneTimePasswords",
+  "version": 1,
+  "accounts": [
+    {
+      "name": "GitHub",
+      "secret": "L6M2Q6LTRO5YVJIR"
+    }
+  ]
+}
+```
+
+> **Keep exports safe.** Secrets are stored in plain text, both in the data
+> folder and in exported files. Anyone who can read them can generate your
+> codes. Store exports on encrypted media, and delete them when you no longer
+> need them.
+
+## Themes, language, and settings
+
+OneTimePasswords follows the system theme and language by default. Both can be
+changed in **Main menu → Settings**:
+
+- **Appearance** — System default, Light, or Dark.
+- **Language** — System language, English, Русский, 简体中文, Español, Français, or Deutsch.
+
+Language detection checks `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG`. Anything
+other than the six supported languages falls back to English.
+
+### Custom translations
+
+The built-in strings live in `locales/en.toml`, `locales/ru.toml`,
+`locales/zh_CN.toml`, `locales/es.toml`, `locales/fr.toml`, and
+`locales/de.toml`. At runtime, the app also looks for overrides in:
+
+```
+/usr/share/one-time-passwords/locales/<lang>.toml
+/usr/local/share/one-time-passwords/locales/<lang>.toml
+~/.one-time-passwords/locales/<lang>.toml
+```
+
+To fix a string or add a local variation, copy the relevant file there and edit
+it. Missing keys fall back to the bundled English text.
+
+## How it works
+
+OneTimePasswords implements TOTP according to [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238)
+with SHA-1, six digits, and a 30-second period. The current Unix time is divided
+by 30 to get the counter, which is signed with HMAC-SHA1 using the Base32-decoded
+secret. The result is truncated dynamically and reduced modulo one million to
+produce the six-digit code.
+
+The SHA-1 and HMAC-SHA1 routines are implemented in the project itself, so there
+is no external crypto library to install. The unit tests cover the SHA-1 and
+HMAC-SHA1 test vectors, the HOTP examples from RFC 4226, the TOTP examples from
+RFC 6238, Base32 validation, and storage and translation round-trips.
+
+The app does not use the network. Codes are generated locally from the secret
+you provide.
+
+## Packaging
+
+A Debian package can be built with [`cargo-deb`](https://github.com/kornelski/cargo-deb):
+
+```bash
+cargo install cargo-deb
+make deb
+```
+
+The desktop file, AppStream metadata, icon, and translations are installed by
+`make install` and are also listed in `[package.metadata.deb]` in `Cargo.toml`.
+
+## Publishing
+
+The AppStream metadata and clone URL point at
+<https://github.com/Nebugodanesser/OneTimePasswords>. The application ID is
+`io.github.nebugodanesser.OneTimePasswords`; if you fork the project, update it
+consistently in the source, resources, desktop file, metainfo, icon path,
+Makefile, and Debian metadata.
+
+Before publishing a release, run:
+
+```bash
+cargo test
+desktop-file-validate data/io.github.nebugodanesser.OneTimePasswords.desktop
+appstreamcli validate data/io.github.nebugodanesser.OneTimePasswords.metainfo.xml
+```
+
+## Contributing
+
+Issues and pull requests are welcome. Before sending a change:
+
+```bash
+cargo fmt
+cargo test
+cargo build --release
+```
+
+Please keep the interface minimal, test both themes, and make sure all bundled
+translation keys stay in sync.
+
+## License
+
+OneTimePasswords is released under the [MIT License](LICENSE).

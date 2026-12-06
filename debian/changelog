@@ -1,0 +1,6 @@
+one-time-passwords (1.0.0-1) unstable; urgency=medium
+
+  * Initial release: TOTP codes with automatic refresh, account management,
+    export and import, light and dark themes, and six interface languages.
+
+ -- Nebugodanesser <nebugodanesser@users.noreply.github.com>  Sun, 06 Dec 2026 18:00:00 +0300

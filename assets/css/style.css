@@ -1,0 +1,54 @@
+/* OneTimePasswords — small additions on top of the Adwaita theme. */
+
+.account-card {
+  background-color: @card_bg_color;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px alpha(black, 0.08);
+}
+
+.account-name {
+  font-weight: 600;
+  font-size: 0.95em;
+}
+
+.account-code {
+  font-family: monospace;
+  font-size: 1.5em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-feature-settings: "tnum";
+}
+
+.account-code.expiring {
+  color: #e01b24;
+}
+
+.countdown-label {
+  font-size: 0.7em;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.empty-title {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.empty-hint {
+  font-size: 0.9em;
+}
+
+.add-hint {
+  font-size: 0.8em;
+}
+
+.delete-button {
+  font-weight: normal;
+}
+
+.header-add-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 9999px;
+}
