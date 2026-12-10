@@ -34,8 +34,8 @@ Add an account name and a Base32 secret, and get a fresh six-digit code every 30
 
 ## Requirements
 
-OneTimePasswords is supported on Debian 12, Debian 13, Ubuntu 22.04, Ubuntu 24.04, and
-Ubuntu 26.04.
+OneTimePasswords is supported on Debian 12, Debian 13, Ubuntu 22.04, Ubuntu 24.04,
+Ubuntu 26.04, and Fedora 45.
 
 ### Runtime
 
@@ -67,8 +67,11 @@ sudo apt install -y \
 
 ### Fedora
 
+Fedora 45 ships GTK 4.24 and libadwaita 1.10, which are newer than the minimum
+versions required by this project.
+
 ```bash
-sudo dnf install gcc pkg-config gtk4-devel libadwaita-devel
+sudo dnf install gcc pkg-config gtk4-devel libadwaita-devel cargo rust
 ```
 
 ### Arch Linux
@@ -250,6 +253,20 @@ make deb
 
 The desktop file, AppStream metadata, icon, and translations are installed by
 `make install` and are also listed in `[package.metadata.deb]` in `Cargo.toml`.
+
+A Fedora RPM can be built from the spec in `packaging/fedora`:
+
+```bash
+sudo dnf install rpm-build gcc pkg-config gtk4-devel libadwaita-devel cargo rust
+./packaging/fedora/build-rpm.sh
+```
+
+The resulting binary and source packages are written to `target/rpm/RPMS` and
+`target/rpm/SRPMS`. Install the noarch/x86_64 package with:
+
+```bash
+sudo dnf install target/rpm/RPMS/x86_64/one-time-passwords-1.0.0-1.fc45.x86_64.rpm
+```
 
 ## Publishing
 
