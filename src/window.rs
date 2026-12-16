@@ -6,7 +6,9 @@ use std::time::Duration;
 use adw::prelude::*;
 
 use crate::i18n::I18n;
+use crate::import::{self, ImportError, ImportedAccounts};
 use crate::paths;
+use crate::qr;
 use crate::settings::{Appearance, Language, Settings};
 use crate::store::{self, Account};
 use crate::totp;
@@ -57,6 +59,13 @@ pub struct MainWindow {
     add_error: gtk::Label,
     add_cancel: gtk::Button,
     add_confirm: gtk::Button,
+
+    import_window: adw::Window,
+    import_hint: gtk::Label,
+    import_choose: gtk::Button,
+    import_choose_content: adw::ButtonContent,
+    import_paste: gtk::Button,
+    import_paste_content: adw::ButtonContent,
 
     settings: RefCell<Settings>,
     i18n: RefCell<I18n>,
@@ -162,6 +171,7 @@ impl MainWindow {
             .default_height(365)
             .modal(true)
             .build();
+        settings_window.set_hide_on_close(true);
         let settings_header = adw::HeaderBar::new();
         let settings_toolbar = gtk::Box::new(gtk::Orientation::Vertical, 0);
         settings_toolbar.append(&settings_header);
@@ -208,6 +218,7 @@ impl MainWindow {
             .default_height(300)
             .modal(true)
             .build();
+        add_window.set_hide_on_close(true);
         let add_header = adw::HeaderBar::new();
         add_header.set_show_start_title_buttons(false);
         add_header.set_show_end_title_buttons(false);
@@ -281,6 +292,50 @@ impl MainWindow {
         add_window.set_content(Some(&add_toolbar));
         add_window.set_default_widget(Some(&add_confirm));
 
+        // ----- import-from-QR window --------------------------------------
+        let import_window = adw::Window::builder()
+            .application(app)
+            .transient_for(&window)
+            .title(i18n.t("import_qr_title"))
+            .default_width(400)
+            .modal(true)
+            .build();
+        import_window.set_hide_on_close(true);
+        let import_header = adw::HeaderBar::new();
+        let import_toolbar = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        import_toolbar.append(&import_header);
+
+        let import_box = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        import_box.set_margin_top(18);
+        import_box.set_margin_bottom(18);
+        import_box.set_margin_start(18);
+        import_box.set_margin_end(18);
+        let import_hint = gtk::Label::new(Some(&i18n.t("qr_hint")));
+        import_hint.add_css_class("dim-label");
+        import_hint.set_wrap(true);
+        import_hint.set_xalign(0.0);
+        import_hint.set_max_width_chars(44);
+
+        let import_choose_content = adw::ButtonContent::new();
+        import_choose_content.set_icon_name("image-x-generic-symbolic");
+        import_choose_content.set_label(&i18n.t("qr_choose_image"));
+        let import_choose = gtk::Button::builder().child(&import_choose_content).build();
+        import_choose.add_css_class("suggested-action");
+        import_choose.add_css_class("pill");
+
+        let import_paste_content = adw::ButtonContent::new();
+        import_paste_content.set_icon_name("edit-paste-symbolic");
+        import_paste_content.set_label(&i18n.t("qr_paste_clipboard"));
+        let import_paste = gtk::Button::builder().child(&import_paste_content).build();
+        import_paste.add_css_class("pill");
+
+        import_box.append(&import_hint);
+        import_box.append(&import_choose);
+        import_box.append(&import_paste);
+        import_toolbar.append(&import_box);
+        import_window.set_content(Some(&import_toolbar));
+        import_window.set_default_widget(Some(&import_choose));
+
         let this = Rc::new(Self {
             window,
             toast_overlay,
@@ -309,6 +364,12 @@ impl MainWindow {
             add_error,
             add_cancel,
             add_confirm,
+            import_window,
+            import_hint,
+            import_choose,
+            import_choose_content,
+            import_paste,
+            import_paste_content,
             settings: RefCell::new(settings),
             i18n: RefCell::new(i18n),
             accounts: RefCell::new(accounts),
@@ -385,21 +446,11 @@ impl MainWindow {
         let weak = self.weak();
         import_action.connect_activate(move |_, _| {
             if let Some(this) = weak.upgrade() {
-                this.choose_import_file();
+                this.open_import_dialog();
             }
         });
         self.window.add_action(&import_action);
         app.set_accels_for_action("win.import", &["<Control>i"]);
-
-        let export_action = gio::SimpleAction::new("export", None);
-        let weak = self.weak();
-        export_action.connect_activate(move |_, _| {
-            if let Some(this) = weak.upgrade() {
-                this.choose_export_file();
-            }
-        });
-        self.window.add_action(&export_action);
-        app.set_accels_for_action("win.export", &["<Control>e"]);
 
         let about_action = gio::SimpleAction::new("about", None);
         let weak = self.weak();
@@ -441,7 +492,7 @@ impl MainWindow {
         let this = weak.clone();
         self.add_cancel.connect_clicked(move |_| {
             if let Some(this) = this.upgrade() {
-                this.add_window.close();
+                this.add_window.set_visible(false);
             }
         });
 
@@ -484,6 +535,20 @@ impl MainWindow {
         self.data_button.connect_clicked(move |_| {
             if let Some(this) = this.upgrade() {
                 this.open_data_folder();
+            }
+        });
+
+        let this = weak.clone();
+        self.import_choose.connect_clicked(move |_| {
+            if let Some(this) = this.upgrade() {
+                this.choose_qr_image();
+            }
+        });
+
+        let this = weak.clone();
+        self.import_paste.connect_clicked(move |_| {
+            if let Some(this) = this.upgrade() {
+                this.paste_qr_clipboard();
             }
         });
     }
@@ -574,10 +639,9 @@ impl MainWindow {
         let i18n = self.i18n.borrow();
         let main = gio::Menu::new();
         main.append(Some(&i18n.t("add_account")), Some("win.add"));
+        main.append(Some(&i18n.t("import_qr")), Some("win.import"));
         main.append(Some(&i18n.t("settings")), Some("win.settings"));
         main.append(Some(&i18n.t("open_data_folder")), Some("win.open-folder"));
-        main.append(Some(&i18n.t("import_accounts")), Some("win.import"));
-        main.append(Some(&i18n.t("export_accounts")), Some("win.export"));
 
         let about = gio::Menu::new();
         about.append(Some(&i18n.t("about")), Some("win.about"));
@@ -640,6 +704,14 @@ impl MainWindow {
         self.add_cancel.set_label(&i18n.t("cancel"));
         self.add_confirm.set_label(&i18n.t("add"));
         self.add_error.set_visible(false);
+
+        self.import_window
+            .set_title(Some(&i18n.t("import_qr_title")));
+        self.import_hint.set_text(&i18n.t("qr_hint"));
+        self.import_choose_content
+            .set_label(&i18n.t("qr_choose_image"));
+        self.import_paste_content
+            .set_label(&i18n.t("qr_paste_clipboard"));
 
         let appearance_labels = [
             i18n.t("appearance_system"),
@@ -908,7 +980,7 @@ impl MainWindow {
             Ok(()) => {
                 *self.accounts.borrow_mut() = accounts;
                 self.rebuild_accounts();
-                self.add_window.close();
+                self.add_window.set_visible(false);
                 let text = self.i18n.borrow().t("account_added");
                 self.toast(&text, 3);
             }
@@ -993,83 +1065,27 @@ impl MainWindow {
         }
     }
 
-    fn choose_export_file(&self) {
-        let i18n = self.i18n.borrow();
-        let title = i18n.t("export_title");
-        let cancel = i18n.t("cancel");
-        let export = i18n.t("export");
-        let dialog = gtk::FileChooserDialog::new(
-            Some(&title),
-            Some(&self.window),
-            gtk::FileChooserAction::Save,
-            &[
-                (&cancel, gtk::ResponseType::Cancel),
-                (&export, gtk::ResponseType::Accept),
-            ],
-        );
-        dialog.set_modal(true);
-        dialog.set_current_name(&i18n.t("export_file_name"));
-        add_json_filter(&dialog, &i18n.t("json_files"), &i18n.t("all_files"));
-        drop(i18n);
-
-        let weak = self.weak();
-        dialog.connect_response(move |dialog, response| {
-            let path = if response == gtk::ResponseType::Accept {
-                dialog.file().and_then(|file| file.path())
-            } else {
-                None
-            };
-            dialog.close();
-            let (Some(path), Some(this)) = (path, weak.upgrade()) else {
-                return;
-            };
-            this.export_to(path);
-        });
-        dialog.present();
+    fn open_import_dialog(&self) {
+        self.import_window.present();
     }
 
-    fn export_to(&self, path: PathBuf) {
-        let path = if path.extension().is_none() {
-            path.with_extension("json")
-        } else {
-            path
-        };
-        let accounts = self.accounts.borrow();
-        match store::export(&accounts, &path) {
-            Ok(()) => {
-                let text = self
-                    .i18n
-                    .borrow()
-                    .tf("exported", &[("count", accounts.len().to_string())]);
-                self.toast(&text, 4);
-            }
-            Err(error) => {
-                let text = self
-                    .i18n
-                    .borrow()
-                    .tf("export_failed", &[("error", error.to_string())]);
-                self.toast(&text, 8);
-            }
-        }
-    }
-
-    fn choose_import_file(&self) {
+    fn choose_qr_image(&self) {
         let i18n = self.i18n.borrow();
-        let title = i18n.t("import_title");
+        let title = i18n.t("import_qr_title");
         let cancel = i18n.t("cancel");
-        let import = i18n.t("import");
+        let open = i18n.t("open");
         let dialog = gtk::FileChooserDialog::new(
             Some(&title),
-            Some(&self.window),
+            Some(&self.import_window),
             gtk::FileChooserAction::Open,
             &[
                 (&cancel, gtk::ResponseType::Cancel),
-                (&import, gtk::ResponseType::Accept),
+                (&open, gtk::ResponseType::Accept),
             ],
         );
         dialog.set_modal(true);
-        add_json_filter(&dialog, &i18n.t("json_files"), &i18n.t("all_files"));
-        let _ = dialog.set_current_folder(Some(&gio::File::for_path(paths::data_dir())));
+        add_image_filter(&dialog, &i18n.t("qr_image_files"), &i18n.t("all_files"));
+        let _ = dialog.set_current_folder(Some(&gio::File::for_path(paths::home_dir())));
         drop(i18n);
 
         let weak = self.weak();
@@ -1083,24 +1099,78 @@ impl MainWindow {
             let (Some(path), Some(this)) = (path, weak.upgrade()) else {
                 return;
             };
-            this.import_from(path);
+            this.import_qr_file(path);
         });
         dialog.present();
     }
 
-    fn import_from(&self, path: PathBuf) {
-        let imported = match store::import(&path) {
-            Ok(accounts) => accounts,
-            Err(error) => {
-                let text = self.i18n.borrow().tf("import_failed", &[("error", error)]);
-                self.toast(&text, 8);
-                return;
-            }
-        };
+    fn import_qr_file(&self, path: PathBuf) {
+        match qr::decode_file(&path) {
+            Ok(contents) => self.handle_qr_contents(&contents),
+            Err(error) => self.qr_image_error(&error),
+        }
+    }
 
+    fn paste_qr_clipboard(&self) {
+        let clipboard = self.window.clipboard();
+        let weak = self.weak();
+        let fallback_clipboard = clipboard.clone();
+        clipboard.read_texture_async(None::<&gio::Cancellable>, move |result| {
+            let Some(this) = weak.upgrade() else {
+                return;
+            };
+            match result {
+                Ok(Some(texture)) => {
+                    let png = texture.save_to_png_bytes();
+                    let bytes: &[u8] = png.as_ref();
+                    match qr::decode_bytes(bytes) {
+                        Ok(contents) => this.handle_qr_contents(&contents),
+                        Err(error) => this.qr_image_error(&error),
+                    }
+                }
+                _ => read_clipboard_text(&fallback_clipboard, this.weak()),
+            }
+        });
+    }
+
+    fn qr_image_error(&self, error: &str) {
+        let text = self
+            .i18n
+            .borrow()
+            .tf("qr_image_error", &[("error", error.to_string())]);
+        self.toast(&text, 8);
+    }
+
+    fn handle_qr_contents(&self, contents: &[String]) {
+        if contents.is_empty() {
+            let text = self.i18n.borrow().t("qr_no_code");
+            self.toast(&text, 5);
+            return;
+        }
+
+        let mut last_error = ImportError::Unsupported;
+        for content in contents {
+            match import::parse_content(content) {
+                Ok(imported) => {
+                    self.apply_imported(imported);
+                    return;
+                }
+                Err(error) => last_error = error,
+            }
+        }
+
+        let key = match last_error {
+            ImportError::NoAccounts => "qr_no_accounts",
+            ImportError::Unsupported => "qr_unsupported",
+        };
+        let text = self.i18n.borrow().t(key);
+        self.toast(&text, 6);
+    }
+
+    fn apply_imported(&self, imported: ImportedAccounts) {
         let mut accounts = self.accounts.borrow().clone();
         let mut added = 0usize;
-        for account in imported {
+        for account in imported.accounts {
             if !accounts
                 .iter()
                 .any(|existing| existing.name == account.name && existing.secret == account.secret)
@@ -1120,10 +1190,20 @@ impl MainWindow {
             Ok(()) => {
                 *self.accounts.borrow_mut() = accounts;
                 self.rebuild_accounts();
-                let text = self
-                    .i18n
-                    .borrow()
-                    .tf("imported", &[("count", added.to_string())]);
+                self.import_window.set_visible(false);
+                let text = if imported.skipped > 0 {
+                    self.i18n.borrow().tf(
+                        "imported_skipped",
+                        &[
+                            ("count", added.to_string()),
+                            ("skipped", imported.skipped.to_string()),
+                        ],
+                    )
+                } else {
+                    self.i18n
+                        .borrow()
+                        .tf("imported", &[("count", added.to_string())])
+                };
                 self.toast(&text, 4);
             }
             Err(error) => {
@@ -1222,11 +1302,40 @@ fn build_countdown_ring() -> (gtk::Overlay, gtk::DrawingArea, gtk::Label, Rc<Cel
     (overlay, ring, countdown_label, fraction)
 }
 
-fn add_json_filter(dialog: &gtk::FileChooserDialog, json_label: &str, all_label: &str) {
+fn read_clipboard_text(clipboard: &gtk::gdk::Clipboard, weak: Weak<MainWindow>) {
+    clipboard.read_text_async(None::<&gio::Cancellable>, move |result| {
+        let Some(this) = weak.upgrade() else {
+            return;
+        };
+        let content = match result {
+            Ok(Some(text)) => text.to_string(),
+            _ => String::new(),
+        };
+        if content.trim().is_empty() {
+            let text = this.i18n.borrow().t("qr_clipboard_empty");
+            this.toast(&text, 5);
+            return;
+        }
+        this.handle_qr_contents(&[content]);
+    });
+}
+
+fn add_image_filter(dialog: &gtk::FileChooserDialog, image_label: &str, all_label: &str) {
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some(json_label));
-    filter.add_pattern("*.json");
-    filter.add_pattern("*.toml");
+    filter.set_name(Some(image_label));
+    for pattern in ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.gif"] {
+        filter.add_pattern(pattern);
+        filter.add_pattern(&pattern.to_ascii_uppercase());
+    }
+    for mime in [
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/bmp",
+        "image/gif",
+    ] {
+        filter.add_mime_type(mime);
+    }
     dialog.add_filter(&filter);
 
     let all = gtk::FileFilter::new();

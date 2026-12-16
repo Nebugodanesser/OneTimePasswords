@@ -1,5 +1,7 @@
 mod i18n;
+mod import;
 mod paths;
+mod qr;
 mod settings;
 mod store;
 mod totp;

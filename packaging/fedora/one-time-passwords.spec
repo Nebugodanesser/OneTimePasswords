@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           one-time-passwords
-Version:        1.0.0
+Version:        2.0.0
 Release:        1%{?dist}
 Summary:        Minimal TOTP authenticator for GNOME
 
@@ -23,7 +23,8 @@ OneTimePasswords is a minimal two-factor authenticator for GNOME. It generates
 RFC 6238 TOTP codes with SHA-1, six digits and a 30-second period, refreshes
 them automatically, and stores accounts locally in the user's home directory.
 The interface supports English, Russian, Simplified Chinese, Spanish, French
-and German, as well as light, dark and system themes.
+and German, as well as light, dark and system themes. Accounts can be
+imported from QR codes, including Google Authenticator exports.
 
 %prep
 %autosetup -n OneTimePasswords-%{version}
@@ -50,5 +51,9 @@ rm -f %{buildroot}%{_datadir}/icons/hicolor/icon-theme.cache
 %{_datadir}/one-time-passwords/locales/*.toml
 
 %changelog
+* Wed Dec 16 2026 Nebugodanesser <nebugodanesser@users.noreply.github.com> - 2.0.0-1
+- Add QR code import with Google Authenticator export support
+- Remove JSON export/import and fix reopening dialogs
+
 * Thu Dec 10 2026 Nebugodanesser <nebugodanesser@users.noreply.github.com> - 1.0.0-1
 - Initial RPM package for Fedora 45

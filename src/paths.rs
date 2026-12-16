@@ -34,8 +34,8 @@ pub fn ensure_data_dir() -> io::Result<()> {
     Ok(())
 }
 
-/// Writes a file with owner-only permissions. Used for both the internal
-/// account database and user-requested exports, because both contain secrets.
+/// Writes a file with owner-only permissions. Used for the internal account
+/// database and settings, because they contain secrets.
 pub fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

@@ -88,6 +88,30 @@ pub fn validate_secret(secret: &str) -> Result<(), TotpError> {
     decode_base32(secret).map(|_| ())
 }
 
+/// Encodes raw key bytes as an unpadded RFC 4648 Base32 string, the format
+/// expected by `decode_base32` and by otpauth URIs.
+pub fn encode_base32(data: &[u8]) -> String {
+    const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+    let mut output = String::with_capacity(data.len().div_ceil(5) * 8);
+    let mut buffer: u32 = 0;
+    let mut bits: u32 = 0;
+
+    for byte in data {
+        buffer = (buffer << 8) | u32::from(*byte);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            output.push(ALPHABET[((buffer >> bits) & 0x1f) as usize] as char);
+        }
+        buffer &= (1u32 << bits) - 1;
+    }
+    if bits > 0 {
+        output.push(ALPHABET[((buffer << (5 - bits)) & 0x1f) as usize] as char);
+    }
+    output
+}
+
 /// Generates a six-digit TOTP code for `secret` at `unix_time`.
 pub fn code_at(secret: &str, unix_time: u64) -> Result<String, TotpError> {
     let key = decode_base32(secret)?;
@@ -316,6 +340,23 @@ mod tests {
         assert_eq!(decode_base32(""), Err(TotpError::EmptySecret));
         assert_eq!(decode_base32("ABC1"), Err(TotpError::InvalidBase32));
         assert_eq!(decode_base32("A"), Err(TotpError::SecretTooShort));
+    }
+
+    #[test]
+    fn base32_encoding_roundtrips() {
+        for raw in [
+            b"12345678901234567890".as_slice(),
+            &[0x2d, 0x29, 0xe8, 0x6f, 0xb0, 0xf6, 0xf1, 0x74, 0x2a, 0x0d],
+        ] {
+            let encoded = encode_base32(raw);
+            assert_eq!(decode_base32(&encoded).unwrap(), raw);
+        }
+        assert_eq!(encode_base32(b""), "");
+        assert_eq!(encode_base32(b"f"), "MY");
+        assert_eq!(
+            encode_base32(b"12345678901234567890"),
+            "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        );
     }
 
     #[test]

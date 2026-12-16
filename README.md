@@ -29,7 +29,7 @@ Add an account name and a Base32 secret, and get a fresh six-digit code every 30
 - **Light and dark themes** — follow the system or force either theme.
 - **Six languages** — English, Russian, Simplified Chinese, Spanish, French, and German. The app follows the system language and falls back to English.
 - **Private by default** — accounts stay on your computer in a hidden folder with restrictive permissions.
-- **Portable data** — export all accounts to a JSON file and import them on another machine or in another copy of the app.
+- **QR code import** — scan a QR code from an image file or the clipboard to add accounts from `otpauth://` codes or Google Authenticator exports.
 - **Small and focused** — no cloud account, no background service, no network access.
 
 ## Requirements
@@ -133,13 +133,27 @@ sudo make uninstall
 4. Click the copy button to put the current code on the clipboard. The code refreshes automatically when the period ends.
 5. Open the card menu to delete an account. You will be asked to confirm.
 
+### Import from QR code
+
+Choose **Main menu → Import from QR code…** (or press <kbd>Ctrl</kbd>+<kbd>I</kbd>)
+and either:
+
+- **Choose image…** — select a screenshot or image file containing a QR code;
+- **Paste from clipboard** — paste a screenshot from the clipboard.
+
+The app reads standard `otpauth://totp/...` QR codes and Google Authenticator
+migration QR codes (`otpauth-migration://offline?data=...`), which can contain
+several accounts at once. Only accounts that use SHA-1, six digits, and a
+30-second period are imported; unsupported entries are skipped and reported in
+the notification. Existing accounts with the same name and secret are not
+duplicated. After a successful import the dialog closes.
+
 ### Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Add an account |
-| <kbd>Ctrl</kbd>+<kbd>I</kbd> | Import accounts |
-| <kbd>Ctrl</kbd>+<kbd>E</kbd> | Export accounts |
+| <kbd>Ctrl</kbd>+<kbd>I</kbd> | Import from QR code |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open settings |
 | <kbd>Ctrl</kbd>+<kbd>Q</kbd> | Quit |
 
@@ -173,32 +187,17 @@ appearance = "system"   # system | light | dark
 language = "system"     # system | en | ru | zh_CN | es | fr | de
 ```
 
-### Export and import
+### Importing from QR codes
 
-Use **Main menu → Export accounts…** to save all accounts to a JSON file, and
-**Main menu → Import accounts…** to add accounts from a file. Import merges
-accounts and skips duplicates; it accepts JSON exported by OneTimePasswords as
-well as an `accounts.toml` file or a plain JSON array of accounts.
+The importer reads QR codes from image files (PNG, JPEG, WebP, BMP, GIF) and
+from images or text on the clipboard. Besides standard `otpauth://` codes, it
+understands the protobuf payload inside Google Authenticator's
+`otpauth-migration://offline?data=...` export URI, so accounts can be moved
+from Google Authenticator by scanning its export QR code.
 
-An exported file looks like this:
-
-```json
-{
-  "app": "OneTimePasswords",
-  "version": 1,
-  "accounts": [
-    {
-      "name": "GitHub",
-      "secret": "L6M2Q6LTRO5YVJIR"
-    }
-  ]
-}
-```
-
-> **Keep exports safe.** Secrets are stored in plain text, both in the data
-> folder and in exported files. Anyone who can read them can generate your
-> codes. Store exports on encrypted media, and delete them when you no longer
-> need them.
+> **Keep your secrets safe.** Secrets are stored in plain text in the data
+> folder. Anyone who can read them can generate your codes. Keep your account
+> secure and avoid sharing QR code screenshots or exports.
 
 ## Themes, language, and settings
 
@@ -235,9 +234,12 @@ secret. The result is truncated dynamically and reduced modulo one million to
 produce the six-digit code.
 
 The SHA-1 and HMAC-SHA1 routines are implemented in the project itself, so there
-is no external crypto library to install. The unit tests cover the SHA-1 and
-HMAC-SHA1 test vectors, the HOTP examples from RFC 4226, the TOTP examples from
-RFC 6238, Base32 validation, and storage and translation round-trips.
+is no external crypto library to install. QR images are decoded locally with
+`rqrr` and the Google Authenticator migration payload is parsed without a
+protobuf runtime. The unit tests cover the SHA-1 and HMAC-SHA1 test vectors, the
+HOTP examples from RFC 4226, the TOTP examples from RFC 6238, Base32 validation,
+QR decoding, `otpauth://` and Google Authenticator migration parsing, and
+storage and translation round-trips.
 
 The app does not use the network. Codes are generated locally from the secret
 you provide.
@@ -265,7 +267,7 @@ The resulting binary and source packages are written to `target/rpm/RPMS` and
 `target/rpm/SRPMS`. Install the noarch/x86_64 package with:
 
 ```bash
-sudo dnf install target/rpm/RPMS/x86_64/one-time-passwords-1.0.0-1.fc45.x86_64.rpm
+sudo dnf install target/rpm/RPMS/x86_64/one-time-passwords-2.0.0-1.fc45.x86_64.rpm
 ```
 
 ## Publishing

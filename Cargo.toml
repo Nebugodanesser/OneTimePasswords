@@ -1,6 +1,6 @@
 [package]
 name = "one-time-passwords"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Minimal TOTP authenticator for GNOME"
@@ -15,7 +15,7 @@ changelog = "debian/changelog"
 section = "utils"
 priority = "optional"
 depends = "$auto, libgtk-4-1 (>= 4.6), libadwaita-1-0 (>= 1.1)"
-extended-description = "A minimal two-factor authenticator for GNOME with TOTP codes, automatic refresh, light and dark themes, and six interface languages."
+extended-description = "A minimal two-factor authenticator for GNOME with TOTP codes, automatic refresh, QR code import, light and dark themes, and six interface languages."
 assets = [
   ["target/release/one-time-passwords", "usr/bin/", "755"],
   ["data/io.github.nebugodanesser.OneTimePasswords.desktop", "usr/share/applications/", "644"],
@@ -39,5 +39,10 @@ glib = "0.20"
 gio = "0.20"
 cairo-rs = "0.20"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 toml = "1"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
+rqrr = { version = "0.10", default-features = false }
+
+[dev-dependencies]
+qrcode = { version = "0.15", default-features = false, features = ["image"] }
